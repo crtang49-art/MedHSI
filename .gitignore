@@ -1,0 +1,53 @@
+# Python caches and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Virtual environments and local environment files
+.venv/
+venv/
+env/
+ENV/
+.env
+.env.*
+!.env.example
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.codex/
+.agents/
+.DS_Store
+Thumbs.db
+
+# Private/raw medical data: keep only the directory placeholders
+dataset/raw_data/**
+!dataset/raw_data/**/
+!dataset/raw_data/**/.gitkeep
+
+dataset/mask/**
+!dataset/mask/**/
+!dataset/mask/**/.gitkeep
+
+dataset/processed/**
+!dataset/processed/**/
+!dataset/processed/**/.gitkeep
+
+inference_case/**
+!inference_case/.gitkeep
+
+cutoff_CT/raw_data/**
+!cutoff_CT/raw_data/.gitkeep
+
+# Keep the CT directory structure, but do not publish local CT workbooks
+cutoff_CT/*.xlsx
+cutoff_CT/*.xls
+
+# outputs/ is intentionally published, except for the generated pixel table.
+outputs/roi_pixels_all_bands.csv
+
+# Published model weights are tracked by Git LFS.

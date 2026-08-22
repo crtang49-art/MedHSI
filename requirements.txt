@@ -1,0 +1,22 @@
+﻿# Tested with Python 3.13.5
+
+# Core numerical and table processing
+numpy==2.3.1
+pandas==2.3.0
+openpyxl==3.1.5
+
+# Hyperspectral image IO
+spectral==0.24
+
+# Deep learning
+torch==2.12.1
+torchvision==0.27.1
+pytorch-metric-learning==2.9.0
+
+# Machine learning and statistics
+scikit-learn==1.9.0
+scipy==1.16.0
+
+# Visualization and progress bars
+matplotlib==3.10.3
+tqdm==4.68.3
