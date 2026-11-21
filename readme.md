@@ -5,7 +5,7 @@
 [English](README_EN.md) | 简体中文
 
 > [!IMPORTANT]
-> 本项目仅面向科研与方法学验证，不构成医疗器械、临床诊断工具或医疗建议。当前仓库不发布原始 `.hdr/.spe` 影像、ROI mask 或 CT 原始病例数据；
+> 本项目仅面向科研与方法学验证，不构成医疗器械、临床诊断工具或医疗建议。当前仓库不发布原始 `.hdr/.spe` 影像或 ROI mask。
 
 ---
 
@@ -15,7 +15,7 @@ MedHSI-Flow 是一套从医学高光谱原始数据到连续评分热图的研�
 
 
 
-核心思路是 **Mixup-guided continuous infiltration learning**。模型利用 Mixup 构造两类组织之间的中间样本，以回归头输出 `[0, 1]` 范围的模型评分；投影头用于监督式对比学习。该分数是由训练标签和模型定义得到的研究性输出，不能直接解释为经过临床验证的真实浸润比例。推理阶段将重叠 patch 的评分聚合为空间热图，并使用 CT 参考队列探索性选择的展示阈值计算高评分区域占比。
+核心思路是 **Mixup-guided continuous infiltration learning**。模型利用 Mixup 构造两类组织之间的中间样本，以回归头输出 `[0, 1]` 范围的模型评分（称之为光谱表型评分）；投影头用于监督式对比学习。该分数是由训练标签和模型定义得到的研究性输出，不能直接解释为经过临床验证的真实浸润比例。推理时将重叠 patch 的评分聚合为空间热图。病理分组校准使用 ROI 内各 patch 的原始评分，根据患者 ROC AUC 选择区分 IA 与 AIS/MIA 的评分阈值。
 
 ```mermaid
 flowchart TD
@@ -31,26 +31,25 @@ flowchart TD
     A --> I
     H --> I
     I --> J[dataset/processed/0 and 1<br/>16 x 16 x 5 patches]
-    J --> K[train.py<br/>Patient-level 5-fold training] 
+    J --> K[train.py<br/>Patient-level 5-fold training]
     K --> L[outputs<br/>Fold checkpoints + resnet_best_model.pth]
 
-    L --> M[cutoff_CT.py<br/>Threshold calibration]
+    L --> R[threshold_calibration.py<br/>Pathology groups]
+    R --> S[Patch threshold and patient fraction cutoff]
     L --> N[inference.py<br/>Batch inference]
     L --> O[end_to_end_work.py<br/>Interactive end-to-end inference]
-    M --> P[Recommended display threshold]
-    P --> N
     N --> Q[Macro image + ROI heatmap<br/>PNG and PDF]
     O --> Q
 ```
 
-| 阶段       | 主要方法                             | 输入                    | 输出                 |
-| -------- | -------------------------------- | --------------------- | ------------------ |
-| 波段筛选     | 正常组织参考归一化 + Random Forest        | 带像素标签的 CSV            | 波段重要性表和光谱图         |
-| ROI 准备   | 交互式套索                            | `.hdr/.spe`           | 二值 `_roi_mask.npy` |
-| Patch 生成 | 指定波段 + z-score + 滑窗              | 原始高光谱数据和 mask         | `16×16×5` patch    |
-| 模型训练     | ResNet18 + Mixup + SupCon        | 按 0/1 分类的 patch       | 5 折权重和最佳总体权重       |
-| 阈值标定     | 热图比例与 CT 值相关性                    | 模型、ROI 数据和 CT 表       | 各阈值统计结果            |
-| 推理与展示    | 重叠 patch 聚合  | 模型、`.hdr/.spe` 和 mask | 连续热图与阈值占比          |
+| 阶段       | 主要方法                      | 输入                    | 输出                 |
+| -------- | ------------------------- | --------------------- | ------------------ |
+| 波段筛选     | 正常组织参考归一化 + Random Forest | 带像素标签的 CSV            | 波段重要性表和光谱图         |
+| ROI 准备   | 交互式套索                     | `.hdr/.spe`           | 二值 `_roi_mask.npy` |
+| Patch 生成 | 指定波段 + z-score + 滑窗       | 原始高光谱数据和 mask         | `16×16×5` patch    |
+| 模型训练     | ResNet18 + Mixup + SupCon | 按 0/1 分类的 patch       | 5 折权重和最佳总体权重       |
+| 病理分组校准   | 按患者 ROC AUC 选择 patch 阈值   | 模型、ROI 数据和病理分组表       | 各阈值 AUC、患者占比分界值    |
+| 推理与展示    | 重叠 patch 聚合               | 模型、`.hdr/.spe` 和 mask | 连续热图与阈值占比          |
 
 ---
 
@@ -68,7 +67,7 @@ python src/get_data.py
 python src/roi_band_selection.py
 ```
 
-当前训练与推理脚本使用 0-based 波段索引 `[21, 20, 97, 98, 96]`。重新筛选波段后，应同步修改 `src/spe_process.py`、`src/inference.py`、`src/cutoff_CT.py` 和 `src/end_to_end_work.py` 中的 `TARGET_BAND_INDICES`，并保证波段数量与 `src/models.py` 的 `input_channels=5` 一致。如果已有 `outputs/wavelength_feature_importance.csv`，`src/roi_band_selection.py` 会复用该结果而不重新训练；需要重算时请先移走旧结果。
+当前训练与推理脚本使用 0-based 波段索引 `[21, 20, 97, 98, 96]`。重新筛选波段后，应同步修改 `src/spe_process.py`、`src/inference.py` 和 `src/end_to_end_work.py` 中的 `TARGET_BAND_INDICES`，并保证波段数量与 `src/models.py` 的 `input_channels=5` 一致。如果已有 `outputs/wavelength_feature_importance.csv`，`src/roi_band_selection.py` 会复用该结果而不重新训练；需要重算时请先移走旧结果。
 
 ### 2. Train
 
@@ -88,12 +87,23 @@ python src/train.py
 
 
 
-### 3. Heatmap Visualization
+### 3. 基于病理分组的阈值校准
 
-`src/cutoff_CT.py` 使用 `cutoff_CT/cutoff_CT.xlsx` 中的 CT 参考值，在一系列候选阈值下计算高评分像素比例，并以 Pearson 相关系数辅助探索展示阈值。`outputs/threshold_analysis_results.csv` 保存逐病例的各阈值比例；相关系数和推荐阈值目前输出到终端。设置阈值时，请将所选值同步到 `src/inference.py` 的 `DISPLAY_T` 和 `src/end_to_end_work.py` 的 `DEFAULT_T`。
+在项目根目录运行以下命令。校准脚本通过 `inference.infer_patch_scores()` 获取每个样本的 ROI patch 评分。
 
 ```bash
-python src/cutoff_CT.py
+python src/threshold_calibration.py
+```
+
+1. 从 0.05 到 0.95，以 0.05 为步长扫描 patch 评分阈值 `T`。每个样本先计算 ROI 内评分严格大于 `T` 的 patch 占比，再对同一患者的多个样本占比取等权平均。
+2. 以 IA 为阳性、AIS/MIA 为阴性，根据患者占比计算各阈值的 ROC AUC。脚本报告患者 AUC 最高的所有 `T`，并取其中最小的一个绘制患者 ROC 曲线。
+3. 在该曲线上按最大 Youden 指数选出患者占比分界值。患者平均占比达到或超过该值时判为 IA。
+
+`outputs/threshold_calibration/threshold_analysis_results.csv` 每行对应一个候选阈值，包含 `pixel_threshold`（patch 评分阈值）、`patient_auc`、`sample_auc` 和 `best`。终端报告最佳阈值、患者占比分界值及对应的敏感度和特异度。
+
+### 4. 热图展示
+
+```bash
 python src/inference.py
 ```
 
@@ -122,8 +132,8 @@ python3 --version
 ### Step 2 -- Clone and create a virtual environment
 
 ```bash
-git clone <REPOSITORY_URL>
-cd <REPOSITORY_NAME>
+git clone https://github.com/crtang49-art/MedHSI.git
+cd MedHSI
 python -m venv .venv
 ```
 
@@ -187,17 +197,16 @@ inference_case/
 └── <case>_roi_mask.npy
 ```
 
-阈值标定数据：
+病理分组校准默认读取 `threshold_calibration/` 下唯一的 `.xlsx`。首个工作表每行一个样本，三列为 `原文件名`、`病案号`、`分组`，也支持 `sample`、`patient_id`、`group`。原文件名填写不带扩展名的样本名。名单须包含 `AIS/MIA` 和 `IA` 两组，同一患者的分组须一致。
 
 ```text
-cutoff_CT/
-├── cutoff_CT.xlsx          # Local only; required columns: filename, CT_value
+threshold_calibration/
+├── <roster>.xlsx
 └── raw_data/
-    ├── <case>.hdr
-    ├── <case>.spe
-    └── <case>_roi_mask.npy
+    ├── <sample>.hdr
+    ├── <sample>.spe
+    └── <sample>_roi_mask.npy
 ```
-
 
 ---
 
@@ -213,12 +222,12 @@ cutoff_CT/
 │   ├── spe_process.py             # Selected-band patch preprocessing
 │   ├── models.py                  # ResNet18-based continuous-score model
 │   ├── train.py                   # Patient-grouped 5-fold patch training
-│   ├── cutoff_CT.py               # CT-guided threshold calibration
+│   ├── threshold_calibration.py   # Patch threshold by patient ROC AUC
 │   ├── inference.py               # Fixed-folder batch inference
 │   └── end_to_end_work.py         # GUI end-to-end inference
 ├── requirements.txt               # Pinned Python dependencies
 ├── outputs/                       # Published model/figures; pixel CSV is ignored
-├── cutoff_CT/                     # Directory skeleton; local CT workbook is ignored
+├── threshold_calibration/         # Pathology roster and ROI calibration data
 ├── dataset/
 └── inference_case/
 ```
