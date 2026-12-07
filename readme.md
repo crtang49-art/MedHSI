@@ -48,7 +48,7 @@ flowchart TD
 | ROI 准备   | 交互式套索                     | `.hdr/.spe`           | 二值 `_roi_mask.npy` |
 | Patch 生成 | 指定波段 + z-score + 滑窗       | 原始高光谱数据和 mask         | `16×16×5` patch    |
 | 模型训练     | ResNet18 + Mixup + SupCon | 按 0/1 分类的 patch       | 5 折权重和最佳总体权重       |
-| 病理分组校准   | 按患者 ROC AUC 选择 patch 阈值   | 模型、ROI 数据和病理分组表       | 各阈值 AUC、患者占比分界值    |
+| 病理分组校准   | 按患者 ROC AUC 选择阈值          | 模型、ROI 数据和病理分组表       | 各阈值 AUC、患者占比分界值    |
 | 推理与展示    | 重叠 patch 聚合               | 模型、`.hdr/.spe` 和 mask | 连续热图与阈值占比          |
 
 ---
@@ -95,7 +95,7 @@ python src/train.py
 python src/threshold_calibration.py
 ```
 
-1. 从 0.05 到 0.95，以 0.05 为步长扫描 patch 评分阈值 `T`。每个样本先计算 ROI 内评分严格大于 `T` 的 patch 占比，再对同一患者的多个样本占比取等权平均。
+1. 从 0.05 到 0.95，以 0.05 为步长扫描 patch 评分阈值 `T`。每个样本先计算 ROI 内评分严格大于 `T` 的像素占比，再对同一患者的多个样本占比取等权平均。
 2. 以 IA 为阳性、AIS/MIA 为阴性，根据患者占比计算各阈值的 ROC AUC。脚本报告患者 AUC 最高的所有 `T`，并取其中最小的一个绘制患者 ROC 曲线。
 3. 在该曲线上按最大 Youden 指数选出患者占比分界值。患者平均占比达到或超过该值时判为 IA。
 

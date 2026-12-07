@@ -46,7 +46,7 @@ flowchart TD
 | ROI preparation             | Interactive lasso                              | `.hdr/.spe`                        | Binary `_roi_mask.npy`                           |
 | Patch generation            | Selected bands + z-score + sliding window      | Raw HSI and masks                  | `16×16×5` patches                                |
 | Model training              | ResNet18 + Mixup + SupCon                      | Patches organized into 0/1 classes | Five fold checkpoints and one overall checkpoint |
-| Pathology-based calibration | Select patch threshold by patient ROC AUC      | Model, ROI data, pathology roster  | AUC by threshold and patient fraction cutoff     |
+| Pathology-based calibration | Select threshold by patient ROC AUC            | Model, ROI data, pathology roster  | AUC by threshold and patient fraction cutoff     |
 | Inference                   | Overlapping-patch aggregation                  | Model, `.hdr/.spe`, and mask       | Continuous heatmap and threshold ratio           |
 
 ---
@@ -95,7 +95,7 @@ Run the following command from the project root. The script uses `inference.infe
 python src/threshold_calibration.py
 ```
 
-1. Scan patch-score thresholds `T` from 0.05 to 0.95 in steps of 0.05. For each sample, calculate the fraction of ROI patches scoring strictly above `T`. Average those fractions across each patient's samples, giving every sample equal weight.
+1. Scan patch-score thresholds `T` from 0.05 to 0.95 in steps of 0.05. For each sample, calculate the fraction of ROI pixels scoring strictly above `T`. Average those fractions across each patient's samples, giving every sample equal weight.
 2. Compute the ROC AUC of the patient fractions with IA as positive and AIS/MIA as negative. Report all thresholds with the highest patient AUC and use the smallest of these to plot the patient ROC curve.
 3. Select the patient fraction cutoff that maximizes Youden’s index on that curve. Classify a patient as IA when their mean fraction reaches or exceeds this cutoff.
 
