@@ -89,7 +89,7 @@ python src/train.py
 
 ### 3. 基于病理分组的阈值校准
 
-在项目根目录运行以下命令。校准脚本通过 `inference.infer_patch_scores()` 获取每个样本的 ROI patch 评分。
+在项目根目录运行以下命令。校准脚本调用 `inference.infer_heatmap_batched()` 生成评分热图，再计算每个样本 ROI 内评分超过各候选阈值的像素比例。
 
 ```bash
 python src/threshold_calibration.py

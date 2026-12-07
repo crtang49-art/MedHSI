@@ -89,7 +89,7 @@ python src/train.py
 
 ### 3. Pathology-based threshold calibration
 
-Run the following command from the project root. The script uses `inference.infer_patch_scores()` to score the ROI patches in each sample.
+Run the following command from the project root. The calibration script uses `inference.infer_heatmap_batched()` to generate a score map and calculates the fraction of pixels within each sample’s ROI that exceed each candidate threshold.
 
 ```bash
 python src/threshold_calibration.py
